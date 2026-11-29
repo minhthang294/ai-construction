@@ -131,6 +131,7 @@ export default function ComponentCatalogImport({
   const [view, setView] = useState<ComponentView>(
     focusComponentId ? "progress" : initialView ?? "daily",
   );
+  const [addPreset, setAddPreset] = useState<{ code: string; type: "pile" | "beam"; nonce: number } | null>(null);
   const [progressRequest, setProgressRequest] = useState<{ componentId: string; stageDefinitionId?: string | null } | null>(null);
   const requestDailyProgress = useCallback((componentId: string, stageDefinitionId?: string | null) => {
     setProgressRequest({ componentId, stageDefinitionId });
@@ -361,8 +362,10 @@ export default function ComponentCatalogImport({
             segments={segments}
             primaryZone={primaryZone}
             onCreated={handleAdditionalCreated}
+            preset={addPreset}
           />
           <DrawingMapPanel
+            onRequestAdd={(preset) => setAddPreset({ ...preset, nonce: Date.now() })}
             projectId={projectId}
             batchId={batchId}
             onRequestProgress={requestDailyProgress}

@@ -54,6 +54,8 @@ export type SchematicPlan = {
   gridPiles: Array<{ x: number; y: number; code: string }>;
   /** Transverse deck beams (dashed), plan units. */
   crossBeams: Array<{ x: number; y0: number; y1: number }>;
+  /** Unrecorded deck beams (tap to add as phát sinh), plan units. */
+  gridBeams: Array<{ code: string; points: [[number, number], [number, number]] }>;
 };
 
 /**
@@ -424,6 +426,7 @@ function buildPlan(key: string, items: ReadonlyArray<SchematicInput>): Schematic
   // Full deck: hollow squares for piles without a repair record + cross beams.
   const gridPiles: SchematicPlan["gridPiles"] = [];
   const crossBeams: SchematicPlan["crossBeams"] = [];
+  const gridBeams: SchematicPlan["gridBeams"] = [];
   if (zone === "Cầu chính") {
     const occupied = new Set(
       parsed.flatMap(({ code }) =>
@@ -444,6 +447,30 @@ function buildPlan(key: string, items: ReadonlyArray<SchematicInput>): Schematic
         }
       }
     }
+    const beamCodes = new Set(
+      items.filter((item) => item.type === "beam").map((item) => item.code.toUpperCase()),
+    );
+    for (const row of mainRowOrder) {
+      const axesOnRow = mainAxes.filter((axis) => hasDeckPile(row, axis));
+      const y = rowY.get(row) ?? TOP;
+      axesOnRow.slice(1).forEach((axis, index) => {
+        const prev = axesOnRow[index];
+        const code = `${row}-${prev}-${axis}`;
+        if (!beamCodes.has(code)) {
+          gridBeams.push({ code, points: [[mainAxisX.get(prev) ?? LEFT, y], [mainAxisX.get(axis) ?? LEFT, y]] });
+        }
+      });
+    }
+    mainRowOrder.slice(1).forEach((row, index) => {
+      const upper = mainRowOrder[index];
+      for (const axis of mainAxes) {
+        const code = `${upper}-${row}-${axis}`;
+        if ((axis - 50) % 3 === 0 && !beamCodes.has(code)) {
+          const x = mainAxisX.get(axis) ?? LEFT;
+          gridBeams.push({ code, points: [[x, rowY.get(upper) ?? TOP], [x, rowY.get(row) ?? TOP]] });
+        }
+      }
+    });
     const mainYs = mainRowOrder.map((row) => rowY.get(row) ?? TOP);
     if (mainYs.length > 1) {
       for (const axis of mainAxes) {
@@ -505,5 +532,6 @@ function buildPlan(key: string, items: ReadonlyArray<SchematicInput>): Schematic
     markers: normalized,
     gridPiles,
     crossBeams,
+    gridBeams,
   };
 }

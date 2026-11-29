@@ -48,6 +48,8 @@ type Props = {
   onPlacementDone?: () => void;
   /** Bump after an external write so the map refetches. */
   refreshKey?: number;
+  /** Tap on an unrecorded schematic pile/beam: prefill the phát sinh form. */
+  onRequestAdd?: (preset: { code: string; type: "pile" | "beam" }) => void;
 };
 
 export type { PlacementTarget };
@@ -65,6 +67,7 @@ export default function DrawingMapPanel({
   placement: placementRequest,
   onPlacementDone,
   refreshKey = 0,
+  onRequestAdd,
 }: Props) {
   const compact = variant === "compact";
   const rootRef = useRef<HTMLElement>(null);
@@ -258,6 +261,29 @@ export default function DrawingMapPanel({
     const hits = hitTestMarkers(targets, [clientX, clientY]);
     if (!hits.length) {
       setHitChoices(null);
+      const plan = activeSheet?.schematic;
+      if (plan && onRequestAdd && !selection) {
+        // Unrecorded piles/beams of the full deck: same hit-testing as markers.
+        const norm = ([x, y]: [number, number]): [number, number] => [x / plan.width, y / plan.height];
+        const grid = (code: string, type: "pile" | "beam", points: Array<[number, number]>): ScreenTarget => ({
+          marker: {
+            component_id: `grid:${code}`, code, type, origin: "GRID",
+            construction_status: "NOT_STARTED", points: points.map(norm),
+          },
+          points: points.map((point) => sheetToClient(norm(point), rect, imageBox, current)),
+        });
+        const gridTargets = [
+          ...plan.gridPiles.map((pile) => grid(pile.code, "pile", [[pile.x, pile.y]])),
+          ...plan.gridBeams.map((beam) => grid(beam.code, "beam", beam.points)),
+        ];
+        const gridHits = hitTestMarkers(gridTargets, [clientX, clientY]);
+        // A tap on the square itself means the pile, not the beam through it.
+        const gridHit =
+          gridHits.find((hit) => hit.marker.type === "pile" && hit.distance <= 8) ?? gridHits[0];
+        if (gridHit) {
+          onRequestAdd({ code: gridHit.marker.code, type: gridHit.marker.type });
+        }
+      }
       return;
     }
     if (hits.length === 1) {

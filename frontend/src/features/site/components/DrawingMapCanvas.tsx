@@ -4,6 +4,7 @@ import { useEffect, type ReactNode } from "react";
 import {
   ACCEPTANCE_OUTLINE_COLOR,
   constructionStatusColor,
+  isAdditionalScope,
   viewTransform,
   type DrawingMarker,
   type DrawingSheet,
@@ -379,12 +380,23 @@ export default function DrawingMapCanvas({
                               y={y - hy}
                               width={2 * hx}
                               height={2 * hy}
-                              fill={selected ? "#111827" : statusColor}
-                              stroke="#ffffff"
-                              strokeWidth={1}
+                              // Phát sinh (PS) = ⊠ as on the sketch: white box, status-coloured
+                              // border and X; readable even when the square is only ~10 px.
+                              fill={isAdditionalScope(marker) ? "#ffffff" : selected ? "#111827" : statusColor}
+                              stroke={isAdditionalScope(marker) ? (selected ? "#111827" : statusColor) : "#ffffff"}
+                              strokeWidth={isAdditionalScope(marker) ? 1.2 : 1}
                               vectorEffect="non-scaling-stroke"
                               opacity={opacity}
                             />
+                            {isAdditionalScope(marker) ? (
+                              <path
+                                d={`M${x - hx},${y - hy}L${x + hx},${y + hy}M${x + hx},${y - hy}L${x - hx},${y + hy}`}
+                                stroke={selected ? "#111827" : statusColor}
+                                strokeWidth={1}
+                                vectorEffect="non-scaling-stroke"
+                                opacity={opacity}
+                              />
+                            ) : null}
                           </>
                             );
                           })()

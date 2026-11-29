@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, addConstructionBatchComponents, createComponent, listComponents, listDesignGroups } from "../lib/api";
 import type {
   ComponentSegment,
@@ -13,6 +13,8 @@ type Props = {
   segments: ComponentSegment[];
   primaryZone: string | null;
   onCreated: (component: ComponentSummary) => void;
+  /** Prefill from a tap on an unrecorded pile/beam of the schematic. */
+  preset?: { code: string; type: ComponentType; nonce: number } | null;
 };
 
 type Draft = {
@@ -62,7 +64,9 @@ export default function AdditionalComponentForm({
   segments,
   primaryZone,
   onCreated,
+  preset,
 }: Props) {
+  const detailsRef = useRef<HTMLDetailsElement>(null);
   const [draft, setDraft] = useState<Draft>(() =>
     initialDraft(segments, primaryZone, batchId),
   );
@@ -91,6 +95,19 @@ export default function AdditionalComponentForm({
         : segments,
     [segments, primaryZone],
   );
+
+  useEffect(() => {
+    if (!preset) return;
+    setDraft((current) => ({ ...current, canonical_code: preset.code, raw_code: preset.code, type: preset.type }));
+    setDuplicates(null);
+    setError(null);
+    setMessage(null);
+    const details = detailsRef.current;
+    if (details) {
+      details.open = true;
+      details.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, [preset]);
 
   function patch(next: Partial<Draft>) {
     setDraft((current) => ({ ...current, ...next }));
@@ -201,7 +218,7 @@ export default function AdditionalComponentForm({
   }
 
   return (
-    <details className="rounded-xl border border-gray-200 bg-white shadow-sm">
+    <details ref={detailsRef} className="rounded-xl border border-gray-200 bg-white shadow-sm">
       <summary className={DETAILS_SUMMARY}>
         <span className="text-base font-semibold text-slate-900">
           Thêm cấu kiện phát sinh
